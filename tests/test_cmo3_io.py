@@ -258,8 +258,15 @@ class Cmo3IoUnitTests(unittest.TestCase):
                 self.assertEqual(em.get("nextPointUid"), "9")
                 edge_prios = [int(x) for x in em.find("byte-array[@xs.n='edgePriority']").text.split()]
                 self.assertEqual(len(edge_prios), 16)
-                self.assertEqual(edge_prios.count(30), 8)
-                self.assertEqual(edge_prios.count(10), 8)
+                # Cubism "auto connect" native format: ALL edges priority 30 (red dashed)
+                self.assertEqual(edge_prios.count(30), 16)
+                self.assertEqual(edge_prios.count(10), 0)
+                self.assertEqual(res["boundary_edge_count"], 8)
+                flat = [int(x) for x in em.find("short-array[@xs.n='edge']").text.split()]
+                got = {tuple(sorted(flat[k:k + 2])) for k in range(0, len(flat), 2)}
+                want = {tuple(sorted(p)) for t in tris for p in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))}
+                self.assertEqual(len(flat) // 2, len(got))
+                self.assertEqual(got, want)
 
     def test_binding_guard_blocks_bound_meshes(self) -> None:
         for kwargs in (
