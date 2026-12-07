@@ -106,7 +106,12 @@ def _triangle_signed_area2(
 def _extract_unique_edges(
     triangles: Sequence[tuple[int, int, int]],
 ) -> tuple[list[tuple[int, int]], list[int]]:
-    """Build unique undirected edges and Cubism priorities (30 boundary, 10 interior)."""
+    """Build unique undirected edges; every edge gets priority 30.
+
+    Cubism's own "auto connect (keep outline)" output (``ref_red.cmo3``) marks ALL edges
+    with ``edgePriority`` 30 (explicit connection, red dashed in mesh edit mode); priority
+    10 edges are shown as light-blue auto-triangulation lines.
+    """
     edge_counts: dict[tuple[int, int], int] = {}
     ordered_edges: list[tuple[int, int]] = []
     for i0, i1, i2 in triangles:
@@ -118,12 +123,21 @@ def _extract_unique_edges(
             else:
                 edge_counts[key] += 1
 
-    # Boundary edges (shared by 1 triangle) get priority 30, interior (>=2) get 10.
+    # Boundary edges (shared by 1 triangle) first, then interior; all are explicit (30).
     boundary_edges = [e for e in ordered_edges if edge_counts[e] == 1]
     interior_edges = [e for e in ordered_edges if edge_counts[e] > 1]
     edges = boundary_edges + interior_edges
-    priorities = [30] * len(boundary_edges) + [10] * len(interior_edges)
+    priorities = [30] * len(edges)
     return edges, priorities
+
+
+def _count_boundary_edges(triangles: Sequence[tuple[int, int, int]]) -> int:
+    counts: dict[tuple[int, int], int] = {}
+    for i0, i1, i2 in triangles:
+        for a, b in ((i0, i1), (i1, i2), (i2, i0)):
+            key = (a, b) if a < b else (b, a)
+            counts[key] = counts.get(key, 0) + 1
+    return sum(1 for c in counts.values() if c == 1)
 
 
 @dataclass(frozen=True)
@@ -662,7 +676,7 @@ class Cmo3Document:
             "vertex_count": n_verts,
             "triangle_count": len(validated_tris),
             "edge_count": len(edges),
-            "boundary_edge_count": sum(1 for p in edge_priorities if p == 30),
+            "boundary_edge_count": _count_boundary_edges(validated_tris),
             "u_range": (min(u for u, _ in stored_uvs), max(u for u, _ in stored_uvs)),
             "v_range": (min(v for _, v in stored_uvs), max(v for _, v in stored_uvs)),
         }
