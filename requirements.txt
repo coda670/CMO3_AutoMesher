@@ -1,0 +1,9 @@
+PySide6>=6.6
+numpy
+opencv-python-headless
+scipy
+triangle
+lxml
+PyOpenGL
+Pillow
+pyinstaller
